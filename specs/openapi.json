@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Keenable API",
-    "version": "0.1.95",
+    "version": "0.1.97",
     "description": "Web search, page fetching, Time Machine and monitors API."
   },
   "servers": [
@@ -1796,7 +1796,7 @@
           "SELECT"
         ],
         "summary": "Query the web with SQL, paid per request (x402)",
-        "description": "Runs one read-only SQL query in a DuckDB dialect over live web results and returns a table, paid per request with x402; no account or API key. WEB_SEARCH and WEB_FETCH read pages, and semantic functions such as SEM_EXTRACT and SEM_MATCH extract fields or filter rows with an LLM. Write the query from the guide at https://select.keenable.ai/guide.md. The price is stated in the 402 offer ($0.10 per query by default), paid with the exact scheme on Base only. The body is checked before the offer, so a bad body gets 400 without one. A query that answers 200 settles the price, whatever it cost; a 400 or a 429 settles nothing, nor does a 502 from SELECT or from payment verification; after payment_facilitator_error Keenable could not confirm whether the payment settled (see the 502 response).",
+        "description": "Runs one read-only SQL query in a DuckDB dialect over live web results and returns a table, paid per request with x402; no account or API key. WEB_SEARCH and WEB_FETCH read pages, and semantic functions such as SEM_EXTRACT and SEM_MATCH extract fields or filter rows with an LLM. Write the query from the guide at https://select.keenable.ai/guide.md. It is paid with the upto scheme on Base only: the 402 offer states the most the query may be charged (`max_usd`), and a query that answers 200 settles only the price of the web searches, page fetches and model calls it made, rounded up to a cent and at least $0.01. The body is checked before the offer, so a bad body gets 400 without one; a 400 or a 429 settles nothing, nor does a 502 from SELECT or from payment verification; after payment_facilitator_error Keenable could not confirm whether the payment settled (see the 502 response).",
         "security": [
           {
             "x402": []
@@ -1820,6 +1820,13 @@
                   "show_preview": {
                     "type": "boolean",
                     "description": "true or false. true returns a few preview rows instead of every row."
+                  },
+                  "max_usd": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 20,
+                    "default": 0.25,
+                    "description": "The most this query may be charged, in US dollars, in whole cents. A query that needs more fails, or covers fewer rows and says so in `notes`."
                   }
                 }
               }
@@ -1885,8 +1892,8 @@
                     },
                     "charged_usd": {
                       "type": "string",
-                      "description": "What this query was charged, as a decimal amount in US dollars: the price in the 402 offer.",
-                      "example": "0.10"
+                      "description": "What this query was charged, as a decimal amount in US dollars: at most `max_usd`.",
+                      "example": "0.02"
                     }
                   }
                 }
@@ -1894,7 +1901,7 @@
             }
           },
           "400": {
-            "description": "The body is not valid (missing_parameter for a missing or blank `query`, invalid_parameter when `show_preview` is not true or false), or SELECT refused the query. Nothing was charged; fix the query.",
+            "description": "The body is not valid (missing_parameter for a missing or blank `query`, invalid_parameter when `show_preview` is not true or false or `max_usd` is not whole cents from 0.01 to 20), or SELECT refused the query. Nothing was charged; fix the query.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2106,7 +2113,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key or invalid_bearer_token), a fix, the keyless /public alternative, where to get a key and the docs link.",
+            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key, api_key_expired or invalid_bearer_token), a fix, the keyless /public alternative, where to get a key and the docs link.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3419,7 +3426,7 @@
             }
           },
           "401": {
-            "description": "No key was sent (missing_api_key), a user access token was sent instead of a key (api_key_required), or the key is malformed or unknown (invalid_api_key). Send a valid API key.",
+            "description": "No key was sent (missing_api_key), a user access token was sent instead of a key (api_key_required), the key is malformed or unknown (invalid_api_key), or it passed its expiry date (api_key_expired). Send a valid API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3677,7 +3684,7 @@
             }
           },
           "401": {
-            "description": "A key or bearer token was sent and is not valid (invalid_api_key or invalid_bearer_token). A call without any credentials is not an error: it returns the public prices with `account: null`.",
+            "description": "A key or bearer token was sent and is not valid (invalid_api_key, api_key_expired or invalid_bearer_token). A call without any credentials is not an error: it returns the public prices with `account: null`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5812,7 +5819,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
+            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key, api_key_expired or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6201,7 +6208,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
+            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key, api_key_expired or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6575,7 +6582,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
+            "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key, api_key_expired or invalid_bearer_token), a fix and the docs link. This endpoint has no keyless alternative.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7912,7 +7919,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "PAYMENT-SIGNATURE",
-        "description": "x402 v2 pay-per-request, no account needed. An unpaid request is answered 402 with the offer (USDC, exact scheme) in the base64 PAYMENT-REQUIRED header; retry with the signed payment in PAYMENT-SIGNATURE. The result is returned once the payment settles, with the receipt in PAYMENT-RESPONSE. Failed requests are not charged, except where the transfer may still go through: a 502 payment_facilitator_error (Keenable could not confirm whether the payment settled), and a 402 payment_settlement_failed, which can follow a transfer unless the facilitator rejected it outright. With `details.reason` settlement_pending the transfer was broadcast but not confirmed in time, and its transaction is in PAYMENT-RESPONSE. In these cases check the original transfer on the network named in the offer, and sign a new payment only once it did not settle and can no longer settle. See https://www.x402.org/."
+        "description": "x402 v2 pay-per-request, no account needed. An unpaid request is answered 402 with the offer (USDC; the exact scheme for search and fetch, the upto scheme for SELECT) in the base64 PAYMENT-REQUIRED header; retry with the signed payment in PAYMENT-SIGNATURE. The result is returned once the payment settles, with the receipt in PAYMENT-RESPONSE. Failed requests are not charged, except where the transfer may still go through: a 502 payment_facilitator_error (Keenable could not confirm whether the payment settled), and a 402 payment_settlement_failed, which can follow a transfer unless the facilitator rejected it outright. With `details.reason` settlement_pending the transfer was broadcast but not confirmed in time, and its transaction is in PAYMENT-RESPONSE. In these cases check the original transfer on the network named in the offer, and sign a new payment only once it did not settle and can no longer settle. See https://www.x402.org/."
       }
     },
     "schemas": {
@@ -8176,6 +8183,7 @@
             "enum": [
               "admin_required",
               "allowance_unavailable",
+              "api_key_expired",
               "api_key_required",
               "attachment_too_large",
               "auth_internal_error",
@@ -8316,9 +8324,10 @@
               "zeroclick_signature_invalid",
               "zeroclick_signature_malformed",
               "zeroclick_signature_missing",
-              "zeroclick_signing_key_unknown"
+              "zeroclick_signing_key_unknown",
+              "site_fetch_limit"
             ],
-            "description": "Stable machine-readable code, one per entry in the error catalog (docs/error-catalog.json). Every error response from the endpoints in this document carries one; branch on it (or on type) rather than on `error` or `message`. Rate limits: rate_limit_per_second (your organization), public_rate_limit_per_second, public_rate_limit_hourly and keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable). Our own capacity: search_rate_limited, fetch_rate_limited, search_overloaded. Credits and payment: insufficient_credits, payment_required, payment_settlement_failed, payments_unavailable, payments_region_unavailable, payment_facilitator_error. Fetch target: target_unreachable, target_timeout, target_blocked, target_rate_limited, page_not_found, target_paywalled, target_wrong_page, content_not_extracted, target_http_error, private_url_not_allowed. Validation: missing_parameter, invalid_parameter, unknown_parameter, missing_app_title, invalid_request, request_too_large. Console contact form: attachment_too_large, too_many_attachments, invalid_upload, contact_delivery_failed, contact_delivery_rejected, contact_delivery_unconfirmed. Authentication: missing_api_key, invalid_api_key, invalid_bearer_token, credentials_forbidden, auth_unavailable. Fallbacks for anything else: forbidden, not_found, unprocessable, unauthenticated, rate_limited, request_rejected, internal_error. New codes may be added; existing ones are never renamed."
+            "description": "Stable machine-readable code, one per entry in the error catalog (docs/error-catalog.json). Every error response from the endpoints in this document carries one; branch on it (or on type) rather than on `error` or `message`. Rate limits: rate_limit_per_second (your organization), public_rate_limit_per_second, public_rate_limit_hourly and keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), site_fetch_limit (fetches from a restricted site, such as LinkedIn, by an organization that has not made a payment), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable). Our own capacity: search_rate_limited, fetch_rate_limited, search_overloaded. Credits and payment: insufficient_credits, payment_required, payment_settlement_failed, payments_unavailable, payments_region_unavailable, payment_facilitator_error. Fetch target: target_unreachable, target_timeout, target_blocked, target_rate_limited, page_not_found, target_paywalled, target_wrong_page, content_not_extracted, target_http_error, private_url_not_allowed. Validation: missing_parameter, invalid_parameter, unknown_parameter, missing_app_title, invalid_request, request_too_large. Console contact form: attachment_too_large, too_many_attachments, invalid_upload, contact_delivery_failed, contact_delivery_rejected, contact_delivery_unconfirmed. Authentication: missing_api_key, invalid_api_key, api_key_expired, invalid_bearer_token, credentials_forbidden, auth_unavailable. Fallbacks for anything else: forbidden, not_found, unprocessable, unauthenticated, rate_limited, request_rejected, internal_error. New codes may be added; existing ones are never renamed."
           },
           "fix": {
             "type": "string",
@@ -8382,7 +8391,8 @@
                 "enum": [
                   "second",
                   "minute",
-                  "hour"
+                  "hour",
+                  "day"
                 ]
               },
               "max": {
@@ -12816,7 +12826,7 @@
         }
       },
       "Unauthorized": {
-        "description": "Missing or invalid API key or bearer token. `code` says which (missing_api_key, invalid_api_key, invalid_bearer_token), and `fix` what to do.",
+        "description": "Missing or invalid API key or bearer token. `code` says which (missing_api_key, invalid_api_key, api_key_expired, invalid_bearer_token), and `fix` what to do.",
         "content": {
           "application/json": {
             "schema": {
@@ -12831,7 +12841,7 @@
         }
       },
       "UnauthorizedWithGuidance": {
-        "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key or invalid_bearer_token), a fix, the keyless /public alternative, where to get a key and the docs link.",
+        "description": "Missing or invalid API key or bearer token. The body has a stable code (missing_api_key, invalid_api_key, api_key_expired or invalid_bearer_token), a fix, the keyless /public alternative, where to get a key and the docs link.",
         "content": {
           "application/json": {
             "schema": {
@@ -12861,7 +12871,7 @@
         }
       },
       "RateLimitExceeded": {
-        "description": "Rate limit exceeded. `code` says which limit: rate_limit_per_second (your organization), public_rate_limit_per_second, public_rate_limit_hourly or keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable); search_rate_limited (on search: Keenable's search is briefly rate-limited on its side, not by your own limit); target_rate_limited and fetch_rate_limited (on search, only when the query is a URL and `exclude_domains` is empty, so the page is fetched instead of searched: target_rate_limited means the site throttled the fetch, fetch_rate_limited means Keenable's fetcher is briefly limited on its side). Only your own limits (rate_limit_per_second, public_rate_limit_per_second, public_rate_limit_hourly, public_rate_limit_domain, paid_rate_limit_per_second) carry `limit`, with its scope, window, max and resets_at, and `fix` how to raise it; search_rate_limited, target_rate_limited and fetch_rate_limited have no `limit`. Wait for Retry-After, then retry.",
+        "description": "Rate limit exceeded. `code` says which limit: rate_limit_per_second (your organization), public_rate_limit_per_second, public_rate_limit_hourly or keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), site_fetch_limit (fetches from a restricted site, such as LinkedIn, by an organization that has not made a payment), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable); search_rate_limited (on search: Keenable's search is briefly rate-limited on its side, not by your own limit); target_rate_limited and fetch_rate_limited (on search, only when the query is a URL and `exclude_domains` is empty, so the page is fetched instead of searched: target_rate_limited means the site throttled the fetch, fetch_rate_limited means Keenable's fetcher is briefly limited on its side). Only your own limits (rate_limit_per_second, public_rate_limit_per_second, public_rate_limit_hourly, public_rate_limit_domain, site_fetch_limit, paid_rate_limit_per_second) carry `limit`, with its scope, window, max and resets_at, and `fix` how to raise it; search_rate_limited, target_rate_limited and fetch_rate_limited have no `limit`. Wait for Retry-After, then retry.",
         "content": {
           "application/json": {
             "schema": {
@@ -13376,7 +13386,7 @@
         }
       },
       "MonitorsV1Unauthorized": {
-        "description": "Missing or invalid API key or bearer token. `code` says which (missing_api_key, invalid_api_key, invalid_bearer_token), and `fix` what to do.",
+        "description": "Missing or invalid API key or bearer token. `code` says which (missing_api_key, invalid_api_key, api_key_expired, invalid_bearer_token), and `fix` what to do.",
         "content": {
           "application/json": {
             "schema": {
