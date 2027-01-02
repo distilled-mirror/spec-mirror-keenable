@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Keenable API",
-    "version": "0.1.97",
+    "version": "0.1.98",
     "description": "Web search, page fetching, Time Machine and monitors API."
   },
   "servers": [
@@ -5354,7 +5354,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded; `code` says which. rate_limit_per_second: this endpoint has a fixed limit of 20 requests per second per organization, for API keys and signed-in sessions alike, separate from the /v1/search and /v1/fetch limit and not raised by your plan or top-ups; `limit` gives its scope, window and max. Wait for `Retry-After`, then retry, and space out these calls. fetch_rate_limited: listing page versions is briefly rate-limited on Keenable's side, not by your own limit, and the body has no `limit`; wait for `Retry-After` and retry.",
+            "description": "Rate limit exceeded; `code` says which. rate_limit_per_second: version lists count toward your organization's Time Machine fetch limit, 20 requests per second by default, and toward your organization's limit, shared with /v1/search and /v1/fetch; `limit` gives the scope, window and max of the limit you reached. Wait for `Retry-After`, then retry. fetch_rate_limited: listing page versions is briefly rate-limited on Keenable's side, not by your own limit, and the body has no `limit`; wait for `Retry-After` and retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5510,7 +5510,7 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/FixedRateLimitExceeded"
+            "$ref": "#/components/responses/TimeMachineRateLimitExceeded"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -5642,7 +5642,7 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/FixedRateLimitExceeded"
+            "$ref": "#/components/responses/TimeMachineRateLimitExceeded"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -6720,7 +6720,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded (code rate_limit_per_second). This endpoint has a fixed limit of 20 requests per second per organization, for API keys and signed-in sessions alike, separate from the /v1/search and /v1/fetch limit and not raised by your plan or top-ups. `limit` gives its scope, window and max. Wait for `Retry-After`, then retry, and space out these calls.",
+            "description": "Rate limit exceeded (code rate_limit_per_second). A call counts toward your organization's Time Machine fetch limit, 20 requests per second by default, and toward your organization's limit, shared with /v1/search and /v1/fetch. Its URL also counts toward your organization's limit of fetched URLs per second, shared with /v1/fetch. `limit` gives the scope, window and max of the limit you reached. Wait for `Retry-After`, then retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10060,7 +10060,7 @@
               "type": "string",
               "pattern": "\\S"
             },
-            "description": "The pages to read: 1 to 20 absolute `http` or `https` URLs, each up to 8,192 characters. An empty or blank entry fails the whole call with `400`. Send each URL once: a repeat of an earlier entry is reported as invalid_url and not read again. A call counts as one request toward your organization's rate limit, however many URLs it has. Each URL is checked on its own: one that is malformed, too long, repeated, or whose host is a private or internal address (or a name such as `localhost`) gets `status` \"invalid_url\" in its result and is not read; the other URLs are read. Only when every URL is invalid in the same way does the call fail, with that `400`, or `403` and `private_url_not_allowed`."
+            "description": "The pages to read: 1 to 20 absolute `http` or `https` URLs, each up to 8,192 characters. An empty or blank entry fails the whole call with `400`. Send each URL once: a repeat of an earlier entry is reported as invalid_url and not read again. A call counts as one request toward your organization's rate limit, however many URLs it has. Each URL also counts toward your organization's limit of fetched URLs per second: 20 by default, or your organization's fetch or Time Machine fetch limit when one of them is higher. A call is read whole while your organization is under that limit, even when its URLs take it over; after that, fetches get `429` until `Retry-After`. Each URL is checked on its own: one that is malformed, too long, repeated, or whose host is a private or internal address (or a name such as `localhost`) gets `status` \"invalid_url\" in its result and is not read; the other URLs are read. Only when every URL is invalid in the same way does the call fail, with that `400`, or `403` and `private_url_not_allowed`."
           },
           "content": {
             "type": "object",
@@ -10649,7 +10649,7 @@
             "minItems": 1,
             "maxItems": 10,
             "uniqueItems": true,
-            "description": "The pages to read, 1 to 10 absolute http:// or https:// URLs. http:// and https:// are looked up as different URLs. Each URL may appear once."
+            "description": "The pages to read, 1 to 10 absolute http:// or https:// URLs. http:// and https:// are looked up as different URLs. Each URL may appear once. A call counts as one request toward your organization's rate limits, and each URL counts toward its limit of fetched URLs per second, shared with /v1/fetch."
           },
           "as_of": {
             "type": "string",
@@ -12871,7 +12871,7 @@
         }
       },
       "RateLimitExceeded": {
-        "description": "Rate limit exceeded. `code` says which limit: rate_limit_per_second (your organization), public_rate_limit_per_second, public_rate_limit_hourly or keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), site_fetch_limit (fetches from a restricted site, such as LinkedIn, by an organization that has not made a payment), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable); search_rate_limited (on search: Keenable's search is briefly rate-limited on its side, not by your own limit); target_rate_limited and fetch_rate_limited (on search, only when the query is a URL and `exclude_domains` is empty, so the page is fetched instead of searched: target_rate_limited means the site throttled the fetch, fetch_rate_limited means Keenable's fetcher is briefly limited on its side). Only your own limits (rate_limit_per_second, public_rate_limit_per_second, public_rate_limit_hourly, public_rate_limit_domain, site_fetch_limit, paid_rate_limit_per_second) carry `limit`, with its scope, window, max and resets_at, and `fix` how to raise it; search_rate_limited, target_rate_limited and fetch_rate_limited have no `limit`. Wait for Retry-After, then retry.",
+        "description": "Rate limit exceeded. `code` says which limit: rate_limit_per_second (your organization: its requests per second or its fetched URLs per second), public_rate_limit_per_second, public_rate_limit_hourly or keyless_monthly_budget_exhausted (keyless, per IP), public_rate_limit_domain (keyless requests that target a restricted site, shared by all callers), site_fetch_limit (fetches from a restricted site, such as LinkedIn, by an organization that has not made a payment), paid_rate_limit_per_second (x402); public_domain_requires_api_key (keyless requests that target a restricted site need an API key; not retryable); search_rate_limited (on search: Keenable's search is briefly rate-limited on its side, not by your own limit); target_rate_limited and fetch_rate_limited (on search, only when the query is a URL and `exclude_domains` is empty, so the page is fetched instead of searched: target_rate_limited means the site throttled the fetch, fetch_rate_limited means Keenable's fetcher is briefly limited on its side). Only your own limits (rate_limit_per_second, public_rate_limit_per_second, public_rate_limit_hourly, public_rate_limit_domain, site_fetch_limit, paid_rate_limit_per_second) carry `limit`, with its scope, window, max and resets_at, and `fix` how to raise it; search_rate_limited, target_rate_limited and fetch_rate_limited have no `limit`. Wait for Retry-After, then retry.",
         "content": {
           "application/json": {
             "schema": {
@@ -13252,6 +13252,24 @@
       },
       "FixedRateLimitExceeded": {
         "description": "Rate limit exceeded (code rate_limit_per_second). This endpoint has a fixed limit of 20 requests per second per organization, for API keys and signed-in sessions alike, separate from the /v1/search and /v1/fetch limit and not raised by your plan or top-ups. `limit` gives its scope, window and max. Wait for `Retry-After`, then retry, and space out these calls.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/RetryAfter"
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/XRequestId"
+          }
+        }
+      },
+      "TimeMachineRateLimitExceeded": {
+        "description": "Rate limit exceeded (code rate_limit_per_second). Time Machine search and Time Machine fetch each have their own limit per organization, 20 requests per second by default, and each request also counts toward your organization's limit, shared with /v1/search and /v1/fetch. Each URL of a Time Machine fetch also counts toward your organization's limit of fetched URLs per second, shared with /v1/fetch: 20 by default, or your organization's fetch or Time Machine fetch limit when one of them is higher. `limit` gives the scope, window and max of the limit you reached. Wait for `Retry-After`, then retry.",
         "content": {
           "application/json": {
             "schema": {
